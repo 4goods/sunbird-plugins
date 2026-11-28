@@ -1,6 +1,4 @@
 (() => {
-  globalThis.__sunbirdQuestsStop?.();
-
   const SUPPORTED = ["WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE", "PLAY_ON_DESKTOP", "STREAM_ON_DESKTOP", "PLAY_ACTIVITY"];
   const VIDEO = new Set(["WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE"]);
   const HEARTBEAT = new Set(["PLAY_ON_DESKTOP", "STREAM_ON_DESKTOP"]);
@@ -11,18 +9,10 @@
 
   let running = false;
   let ticking = false;
-  let cancelled = false;
-  let stopped = false;
   let channelId = null;
   let work = [];
   let total = 0;
   let failed = 0;
-
-  globalThis.__sunbirdQuestsStop = () => {
-    stopped = true;
-    cancelled = true;
-    work = [];
-  };
 
   const pick = (obj, snake, camel) => obj?.[snake] ?? obj?.[camel];
   const statusOf = (quest) => quest.user_status ?? quest.userStatus ?? null;
@@ -179,7 +169,6 @@
   const runTick = async () => {
     try {
       for (const item of [...work]) {
-        if (stopped || cancelled) break;
         if (item.done >= item.needed || item.failed) continue;
         try {
           await step(item);
@@ -202,11 +191,7 @@
         }
       }
       work = work.filter((item) => item.done < item.needed && !item.failed);
-      if (cancelled) {
-        work = [];
-        running = false;
-        phoenix.ui.toast("Quest completer stopped");
-      } else if (!work.length) {
+      if (!work.length) {
         running = false;
         const finished = total - failed;
         if (failed) {
@@ -223,26 +208,23 @@
   };
 
   const tick = () => {
-    if (stopped || ticking || !work.length) return;
+    if (ticking || !work.length) return;
     ticking = true;
     void runTick();
   };
 
   const runAll = async () => {
-    if (stopped) return;
     if (running) {
       tick();
       return;
     }
     running = true;
-    cancelled = false;
     failed = 0;
     total = 0;
     work = [];
     try {
       phoenix.log.info("Reading quests");
       const data = await apiGet("/quests/@me");
-      if (stopped) return;
       const all = Array.isArray(data?.quests) ? data.quests : [];
       const quests = all.filter(isCompletable);
       if (!quests.length) {
