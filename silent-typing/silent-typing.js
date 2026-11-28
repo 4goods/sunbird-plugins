@@ -1,4 +1,4 @@
- // @description Silent Typing Desktop UI Test
+ // @description Silent Typing (with toggling)
  // @version 1.5.0
  // @author mantikafasi, 4goods
  // @permissions discord
